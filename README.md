@@ -4,7 +4,6 @@ Traductor y analizador inteligente de código fuente basado en una **arquitectur
 
 ### Enlaces del Proyecto
 - **Ver página en vivo (Railway):** https://syntaxbride-ia-production.up.railway.app/
-- **Repositorio en GitHub:** https://github.com/FranciscoSantos399/SyntaxBride-IA
 
 ---
 
