@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyntaxBridge AI — Traductor Inteligente de Código</title>
+
+    <!-- Bootstrap 5 (CDN) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Devicon (Iconos de lenguajes de programación) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css">
+    <!-- Hoja de estilos -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body>
+
+    <!-- Barra de navegación superior -->
+    <nav class="navbar navbar-dark navbar-custom shadow-sm">
+        <div class="container-fluid px-4">
+            <span class="navbar-brand fw-bold d-flex align-items-center gap-2 mb-0">
+                <span class="logo-badge">SB</span>
+                <span>SyntaxBridge <span class="text-gradient">AI</span></span>
+            </span>
+            <div class="d-flex align-items-center gap-2">
+                <button id="btnHistorial" type="button" class="btn btn-sm btn-navbar-historial d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history"></i>
+                    <span>Historial y Métricas</span>
+                </button>
+    <span class="badge-modelo d-none d-md-inline-flex align-items-center gap-2">
+        <i class="bi bi-cpu"></i>
+        Traductor de Código con IA Híbrida (.pkl + Gemini)
+    </span>
+</div>
+        </div>
+    </nav>
+
+    <!-- Contenedor principal -->
+    <main class="container-fluid px-4 py-3">
+
+        <!-- Panel superior: Lenguaje detectado + Selector de destino -->
+        <div class="card panel-control mb-3 anim-entrada-1">
+            <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                
+                <!-- Origen detectado + iconos soportados -->
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-semibold text-secondary small">Origen detectado:</span>
+                        <span id="badgeLenguaje" class="badge badge-pendiente px-3 py-2 d-inline-flex align-items-center gap-2">
+                            <span class="status-dot"></span>
+                            Pendiente de análisis
+                        </span>
+                    </div>
+
+                    <!-- Mini barra de lenguajes soportados con iconos -->
+                    <div class="lenguajes-soportados d-none d-md-flex align-items-center gap-2 ps-2 border-start">
+                        <span class="text-muted small me-1">Soporta:</span>
+                        <span class="lang-pill" title="Java"><i class="devicon-java-plain colored"></i> Java</span>
+                        <span class="lang-pill" title="Python"><i class="devicon-python-plain colored"></i> Python</span>
+                        <span class="lang-pill" title="PHP"><i class="devicon-php-plain colored"></i> PHP</span>
+                        <span class="lang-pill" title="JavaScript"><i class="devicon-javascript-plain colored"></i> JS</span>
+                    </div>
+                </div>
+
+                <!-- Selector de lenguaje destino con icono dinámico -->
+                <div class="d-flex align-items-center gap-2">
+                    <label for="selectDestino" class="fw-semibold text-secondary small mb-0">
+                        Traducir a:
+                    </label>
+                    <div class="select-wrapper" id="wrapperDestino" data-lang="Python">
+                        <select id="selectDestino" class="form-select form-select-sm selector-lenguaje"
+                                onchange="this.parentElement.setAttribute('data-lang', this.value)">
+                            <option value="Java">Java</option>
+                            <option value="Python" selected>Python</option>
+                            <option value="PHP">PHP</option>
+                            <option value="JavaScript">JavaScript</option>
+                        </select>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Panel central: Dos editores lado a lado -->
+        <div class="row g-3 anim-entrada-2">
+            <!-- Editor Entrada (con Lector de archivos y Drag & Drop) -->
+            <div class="col-12 col-lg-6">
+                <div id="tarjetaEntrada" class="card tarjeta-codigo h-100">
+                    <div class="card-header editor-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="window-dots">
+                                <span></span><span></span><span></span>
+                            </span>
+                            <span class="fw-semibold small ms-1">
+                                <i class="bi bi-code-slash text-primary me-1"></i>Código fuente (Entrada)
+                            </span>
+                            <span id="badgeArchivo" class="file-badge d-none">
+                                <i class="bi bi-file-earmark-code"></i>
+                                <span id="nombreArchivoTexto"></span>
+                            </span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <input type="file" id="inputArchivo" class="d-none" accept=".java,.py,.php,.js,.txt">
+                            <button id="btnCargarArchivo" type="button" class="btn btn-outline-primary btn-header-action" title="Cargar archivo desde tu computadora">
+                                <i class="bi bi-upload me-1"></i>Cargar archivo
+                            </button>
+                            <span class="editor-tag">Editable</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-0 position-relative">
+                        <!-- Capa visual al arrastrar un archivo -->
+                        <div id="dropOverlay" class="drop-overlay d-none">
+                            <div class="text-center">
+                                <i class="bi bi-cloud-arrow-up fs-1 text-primary"></i>
+                                <p class="fw-semibold mb-0 mt-1">Suelta tu archivo aquí</p>
+                                <span class="small text-muted">Formatos: .java, .py, .php, .js, .txt</span>
+                            </div>
+                        </div>
+                        <div id="avisoLineas" class="aviso-lineas d-none" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                            <span id="textoAvisoLineas"></span>
+                        </div>
+                        <textarea
+                            id="txtEntrada"
+                            class="form-control editor-codigo"
+                            spellcheck="false"
+                            placeholder="// Pega tu código o arrastra un archivo (.java, .py, .php, .js) aquí..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Editor Salida (con botón Descargar) -->
+            <div class="col-12 col-lg-6">
+                <div class="card tarjeta-codigo tarjeta-salida h-100">
+                    <div class="card-header editor-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="window-dots">
+                                <span></span><span></span><span></span>
+                            </span>
+                            <span class="fw-semibold small ms-1">
+                                <i class="bi bi-stars text-indigo me-1"></i>Código traducido (Salida)
+                            </span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button id="btnDescargar" type="button" class="btn btn-outline-secondary btn-header-action" title="Descargar código traducido">
+                                <i class="bi bi-download me-1"></i>Descargar
+                            </button>
+                            <span class="editor-tag editor-tag-readonly">Solo lectura</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <textarea
+                            id="txtSalida"
+                            class="form-control editor-codigo editor-salida"
+                            spellcheck="false"
+                            readonly
+                            placeholder="// Aquí aparecerá el código traducido por Gemini..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel inferior: Estado y botones de acción -->
+        <div class="panel-acciones d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 px-3 py-2 anim-entrada-3">
+            <div id="lblEstado" class="small text-secondary d-flex align-items-center gap-2">
+                <i class="bi bi-info-circle text-primary"></i>
+                <span>Listo. Pega tu código fuente o carga un archivo para comenzar.</span>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button id="btnLimpiar" type="button" class="btn btn-outline-secondary btn-sm btn-accion px-3">
+                    <i class="bi bi-eraser me-1"></i>Limpiar
+                </button>
+                <button id="btnCopiar" type="button" class="btn btn-outline-secondary btn-sm btn-accion px-3">
+                    <i class="bi bi-clipboard me-1"></i>Copiar salida
+                </button>
+                <button id="btnAnalizar" type="button" class="btn btn-sm btn-analizar px-3 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-cpu"></i>
+                    <span id="spinnerAnalizar" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                    <span id="textoBtnAnalizar">Analizar código</span>
+                </button>
+                <button id="btnExplicar" type="button" class="btn btn-sm btn-explicar px-3 fw-semibold">
+                    <span id="spinnerExplicar" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
+                    <i class="bi bi-book-half me-1"></i>
+                    <span id="textoBtnExplicar">Explicar sintaxis</span>
+                </button>
+                <button id="btnTraducir" type="button" class="btn btn-primary btn-sm btn-traducir px-4 fw-semibold">
+                    <span id="spinnerTraducir" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
+                    <i class="bi bi-arrow-left-right me-1"></i>
+                    <span id="textoBtnTraducir">Traducir código</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel del Módulo 3: Análisis Léxico y Sintáctico (Compiladores) -->
+         <section id="panelAnalisis" class="panel-analisis mt-4 d-none">
+            <div class="editor-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <i class="bi bi-cpu-fill text-teal"></i>
+                    <span class="fw-semibold small">Análisis Léxico y Sintáctico (Compiladores)</span>
+                    <span id="badgeLenguajeAnalisis" class="badge badge-pendiente">Lenguaje</span>
+                    <span id="badgeEstadoSintaxis" class="badge badge-exito">Sintaxis válida</span>
+                </div>
+                <button id="btnCerrarAnalisis" type="button" class="btn btn-sm btn-outline-secondary btn-header-action">
+                    <i class="bi bi-x-lg"></i> Cerrar
+                </button>
+            </div>
+
+            <div class="p-3 p-md-4">
+                <!-- 1. Bloque de Validación Sintáctica -->
+                 <div class="mb-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h6 class="fw-bold small text-uppercase text-secondary mb-0">
+                            <i class="bi bi-shield-check me-1"></i>Validación Sintáctica
+                        </h6>
+                        <span id="metodoSintactico" class="small text-muted"></span>
+                    </div>
+
+                    <div id="alertaSintaxis" class="alerta-sintaxis alerta-sintaxis-ok">
+                        <div id="resumenSintaxis" class="fw-medium small"></div>
+                        <ul id="listaErroresSintaxis" class="lista-errores-sintaxis mb-0 mt-2 d-none"></ul>
+                        <div id="contenedorForzar" class="mt-2 d-none">
+                            <button id="btnForzarTraduccion" type="button" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-exclamation-triangle me-1"></i>Traducir de todas formas
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Bloque de Métricas Léxicas (Conteo de Tokens) -->
+                 <div class="mb-4">
+                    <h6 class="fw-bold small text-uppercase text-secondary mb-2">
+                        <i class="bi bi-bar-chart-steps me-1"></i>Conteo Léxico de Tokens
+                    </h6>
+                    <div class="row g-2">
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card">
+                                <span class="stat-token-label">Líneas totales</span>
+                                <span id="statLineas" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card stat-token-destacada">
+                                <span class="stat-token-label">Total de tokens</span>
+                                <span id="statTotalTokens" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card">
+                                <span class="stat-token-label">Palabras reservadas</span>
+                                <span id="statReservadas" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card">
+                                <span class="stat-token-label">Identificadores</span>
+                                <span id="statIdentificadores" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card">
+                                <span class="stat-token-label">Operadores</span>
+                                <span id="statOperadores" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card">
+                                <span class="stat-token-label">Literales</span>
+                                <span id="statLiterales" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card">
+                                <span class="stat-token-label">Delimitadores</span>
+                                <span id="statDelimitadores" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="stat-token-card">
+                                <span class="stat-token-label">Comentarios</span>
+                                <span id="statComentarios" class="stat-token-value">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Tabla de Muestra de Tokens (primeros 40) -->
+                 <div>
+                    <h6 class="fw-bold small text-uppercase text-secondary mb-2">
+                        <i class="bi bi-table me-1"></i>Muestra de Tokens Extraídos (primeros 40)
+                    </h6>
+                    <div class="table-responsive tabla-tokens-scroll">
+                        <table class="table table-sm align-middle mb-0 tabla-equivalencias">
+                            <thead>
+                                <tr>
+                                    <th style="width: 90px;">Línea</th>
+                                    <th style="width: 210px;">Categoría léxica</th>
+                                    <th>Lexema / Token</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaTokens"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panel desplegable: Explicador Comparativo de Sintaxis (Módulo 2) -->
+        <section id="panelExplicacion" class="card panel-explicacion mt-3 d-none">
+            <div class="card-header editor-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-mortarboard-fill text-indigo fs-5"></i>
+                    <span class="fw-bold small">Explicación Didáctica y Comparativa de Sintaxis</span>
+                    <span id="badgeRutaExplicacion" class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                        Origen → Destino
+                    </span>
+                </div>
+                <button id="btnCerrarExplicacion" type="button" class="btn-close btn-sm" aria-label="Cerrar explicación"></button>
+            </div>
+
+            <div class="card-body p-3 p-md-4">
+                <!-- Bloque 1: Resumen general -->
+                <div class="bloque-resumen mb-4">
+                    <h6 class="fw-bold text-dark mb-2 d-flex align-items-center gap-2">
+                        <i class="bi bi-file-text text-primary"></i>
+                        Resumen general del código
+                    </h6>
+                    <p id="explicacionResumen" class="mb-0 text-secondary small lh-base"></p>
+                </div>
+
+                <!-- Bloque 2: Tabla comparativa de equivalencias -->
+                <div class="mb-4">
+                    <h6 class="fw-bold text-dark mb-2 d-flex align-items-center gap-2">
+                        <i class="bi bi-table text-indigo"></i>
+                        Equivalencias sintácticas clave
+                    </h6>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle tabla-equivalencias mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%;">Concepto</th>
+                                    <th id="thOrigen" style="width: 24%;">Origen</th>
+                                    <th id="thDestino" style="width: 24%;">Destino</th>
+                                    <th style="width: 34%;">Diferencia clave</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaEquivalencias">
+                                <!-- Se llena dinámicamente desde app.js -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Bloque 3: Notas clave -->
+                <div>
+                    <h6 class="fw-bold text-dark mb-2 d-flex align-items-center gap-2">
+                        <i class="bi bi-lightbulb-fill text-warning"></i>
+                        Notas clave y buenas prácticas
+                    </h6>
+                    <ul id="listaNotasClave" class="lista-notas mb-0">
+                        <!-- Se llena dinámicamente desde app.js -->
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panel del Módulo 4: Historial en SQLite y Dashboard de Métricas (Chart.js) -->
+<section id="panelHistorial" class="panel-historial mt-4 d-none">
+    <div class="editor-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <i class="bi bi-graph-up-arrow text-primary"></i>
+            <span class="fw-semibold small">Dashboard de Métricas e Historial (SQLite)</span>
+            <span id="badgeTotalHistorial" class="badge badge-pendiente">0 registros</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button id="btnActualizarHistorial" type="button" class="btn btn-sm btn-outline-primary btn-header-action">
+                <i class="bi bi-arrow-clockwise"></i> Actualizar
+            </button>
+            <button id="btnCerrarHistorial" type="button" class="btn btn-sm btn-outline-secondary btn-header-action">
+                <i class="bi bi-x-lg"></i> Cerrar
+            </button>
+        </div>
+    </div>
+
+    <div class="p-3 p-md-4">
+        <!-- 1. Tarjetas KPI -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <div class="kpi-card kpi-azul">
+                    <span class="kpi-label">Traducciones exitosas</span>
+                    <span id="kpiTraducciones" class="kpi-valor">0</span>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="kpi-card kpi-verde">
+                    <span class="kpi-label">Confianza promedio (.pkl)</span>
+                    <span id="kpiConfianza" class="kpi-valor">0%</span>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="kpi-card kpi-rojo">
+                    <span class="kpi-label">Bloqueos "No es código"</span>
+                    <span id="kpiBloqueos" class="kpi-valor">0</span>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="kpi-card kpi-ambar">
+                    <span class="kpi-label">Errores de sintaxis</span>
+                    <span id="kpiErroresSintaxis" class="kpi-valor">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Gráficas en vivo con Chart.js -->
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-lg-7">
+                <div class="chart-card">
+                    <h6 class="fw-bold small text-uppercase text-secondary mb-3">
+                        <i class="bi bi-bar-chart-fill me-1"></i>Lenguajes más utilizados (Origen vs. Destino)
+                    </h6>
+                    <div class="chart-container">
+                        <canvas id="graficaLenguajes"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-5">
+                <div class="chart-card">
+                    <h6 class="fw-bold small text-uppercase text-secondary mb-3">
+                        <i class="bi bi-pie-chart-fill me-1"></i>Efectividad del filtro de IA Híbrida
+                    </h6>
+                    <div class="chart-container">
+                        <canvas id="graficaEventos"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Filtros y Tabla de Historial -->
+        <div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h6 class="fw-bold small text-uppercase text-secondary mb-0">
+                    <i class="bi bi-table me-1"></i>Registros recientes en Base de Datos
+                </h6>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <select id="filtroLenguaje" class="form-select form-select-sm filtro-select">
+                        <option value="Todos">Todos los lenguajes</option>
+                        <option value="Java">Java</option>
+                        <option value="Python">Python</option>
+                        <option value="PHP">PHP</option>
+                        <option value="JavaScript">JavaScript</option>
+                    </select>
+                    <select id="filtroTipo" class="form-select form-select-sm filtro-select">
+                        <option value="Todos">Todos los eventos</option>
+                        <option value="traduccion">Traducciones</option>
+                        <option value="no_codigo">Bloqueos "No es código"</option>
+                        <option value="error_sintaxis">Errores de sintaxis</option>
+                        <option value="mismo_lenguaje">Mismo lenguaje</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-responsive tabla-historial-scroll">
+                <table class="table table-sm align-middle mb-0 tabla-equivalencias">
+                    <thead>
+                        <tr>
+                            <th style="width: 155px;">Fecha</th>
+                            <th style="width: 145px;">Evento</th>
+                            <th style="width: 140px;">Archivo</th>
+                            <th>Ruta</th>
+                            <th style="width: 95px;">Confianza</th>
+                            <th style="width: 140px;" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaHistorial"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+    </main>
+
+    <!-- Lógica del cliente -->
+     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

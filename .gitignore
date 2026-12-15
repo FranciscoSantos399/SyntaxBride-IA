@@ -1,0 +1,10 @@
+# Variables de entorno privadas (nunca subir tu API Key)
+.env
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Archivos temporales de SQLite en modo WAL
+*.db-shm
+*.db-wal
